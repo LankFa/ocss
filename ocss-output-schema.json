@@ -1,0 +1,116 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "OCSS 2.0 Output Schema",
+  "description": "OpenClaw System Score 标准输出格式 - 通用化版本",
+  "type": "object",
+  "required": [
+    "version",
+    "timestamp",
+    "system_score",
+    "dimensions"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "OCSS 版本号",
+      "example": "2.0.0"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "检查执行时间 (ISO 8601)"
+    },
+    "system_fingerprint": {
+      "type": "object",
+      "description": "系统指纹 (无敏感信息)",
+      "properties": {
+        "platform": { "type": "string" },
+        "arch": { "type": "string" },
+        "openclaw_version": { "type": "string" },
+        "node_count": { "type": "number" }
+      }
+    },
+    "system_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "综合评分 (0-100)"
+    },
+    "dimensions": {
+      "type": "object",
+      "description": "各维度评分",
+      "properties": {
+        "security": {
+          "$ref": "#/definitions/dimension"
+        },
+        "health": {
+          "$ref": "#/definitions/dimension"
+        },
+        "performance": {
+          "$ref": "#/definitions/dimension"
+        },
+        "automation": {
+          "$ref": "#/definitions/dimension"
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "description": "详细检查项",
+      "items": {
+        "$ref": "#/definitions/check"
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "description": "改进建议 (无具体人员/agent 标识)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": ["critical", "warning", "info"]
+          },
+          "category": {
+            "type": "string",
+            "enum": ["security", "health", "performance", "automation"]
+          },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "action": { "type": "string" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "dimension": {
+      "type": "object",
+      "properties": {
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["excellent", "good", "fair", "poor", "critical"]
+        },
+        "metrics": {
+          "type": "object"
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "passed": { "type": "boolean" },
+        "value": {},
+        "threshold": {},
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

@@ -261,6 +261,7 @@ class OCSSEngine {
   async checkPerformance() {
     console.log('⚡ Performance Check...');
     const { execSync } = require('child_process');
+    const os = require('os');
     const checks = [];
     let passed = 0;
     let total = 0;
@@ -349,20 +350,20 @@ class OCSSEngine {
         // 方法1: 使用 system_profiler (macOS)
         let macInfo = '';
         try {
-          macInfo = execSync('system_profiler SPHardwareDataType 2>/dev/null | grep -i "chip\|model"', { encoding: 'utf8', timeout: 5000 });
+          macInfo = execSync('/usr/sbin/system_profiler SPHardwareDataType 2>/dev/null | /usr/bin/grep -i "chip\\|model"', { encoding: 'utf8', timeout: 5000 });
         } catch (e) {}
         
         // 方法2: 使用 metal (macOS)
         if (!macInfo) {
           try {
-            macInfo = execSync('metal device -list 2>/dev/null | head -5', { encoding: 'utf8', timeout: 5000 });
+            macInfo = execSync('/usr/bin/metal device -list 2>/dev/null | head -5', { encoding: 'utf8', timeout: 5000 });
           } catch (e) {}
         }
         
-        // 方法3: 检查 /usr/bin/metal 功能
+        // 方法3: 检查 machdep.cpu.brand_string
         if (!macInfo) {
           try {
-            macInfo = execSync('sysctl -n machdep.cpu.brand_string 2>/dev/null', { encoding: 'utf8', timeout: 5000 });
+            macInfo = execSync('/usr/sbin/sysctl -n machdep.cpu.brand_string', { encoding: 'utf8', timeout: 5000 });
           } catch (e) {}
         }
         
@@ -372,7 +373,7 @@ class OCSSEngine {
           // 获取系统内存作为统一内存参考
           let totalMemGB = 0;
           try {
-            const memStr = execSync('sysctl -n hw.memsize 2>/dev/null', { encoding: 'utf8', timeout: 3000 });
+            const memStr = execSync('/usr/sbin/sysctl -n hw.memsize', { encoding: 'utf8', timeout: 3000 });
             totalMemGB = (parseInt(memStr) || 0) / (1024 * 1024 * 1024);
           } catch (e) {}
           
@@ -414,10 +415,19 @@ class OCSSEngine {
     let llmAvailable = false;
     let llmPort = null;
     let llmModel = null;
+    // 尝试读取 OpenClaw 配置获取 oMLX API key
+    let omlxApiKey = null;
+    try {
+      const openclawConfigPath = path.join(os.homedir(), '.openclaw', 'openclaw.json');
+      if (fs.existsSync(openclawConfigPath)) {
+        const config = JSON.parse(fs.readFileSync(openclawConfigPath, 'utf8'));
+        omlxApiKey = config?.models?.providers?.omlx?.apiKey || null;
+      }
+    } catch (e) {}
     
     for (const port of llmPorts) {
       try {
-        // 尝试多种 API 端点
+        // 尝试多种 API 端点（无认证）
         let result = '';
         try {
           result = execSync(`curl -s http://localhost:${port}/v1/models`, { encoding: 'utf8', timeout: 2000 });
@@ -425,6 +435,13 @@ class OCSSEngine {
           try {
             result = execSync(`curl -s http://localhost:${port}/models`, { encoding: 'utf8', timeout: 2000 });
           } catch (e2) {}
+        }
+        
+        // 如果返回认证错误，尝试带 API key（oMLX 场景）
+        if (result && result.includes('authentication_error') && omlxApiKey) {
+          try {
+            result = execSync(`curl -s -H "Authorization: Bearer ${omlxApiKey}" http://localhost:${port}/v1/models`, { encoding: 'utf8', timeout: 2000 });
+          } catch (e) {}
         }
         
         if (result && (result.includes('"data"') || result.includes('"models"') || result.includes('id'))) {
